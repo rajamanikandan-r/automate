@@ -31,21 +31,28 @@ object WorkTimer {
     }
 
     /**
-     * Stops the current session and writes it to the log file.
+     * Stops the current session, writes it to the local CSV log, and
+     * asynchronously records it in the activity-tracker Firestore project.
      * Returns the elapsed minutes, or 0 if no session was active.
      */
     fun stop(context: Context): Long {
         if (!isRunning) return 0L
         val end = System.currentTimeMillis()
-        val elapsedMs = end - sessionStart
+        val start = sessionStart          // capture before clearing state
+        val elapsedMs = end - start
         val elapsedMinutes = elapsedMs / 60_000L
         isRunning = false
 
-        val startStr = fmt.format(Date(sessionStart))
+        val startStr = fmt.format(Date(start))
         val endStr = fmt.format(Date(end))
         Log.i(TAG, "Work session ended. Duration: $elapsedMinutes min")
 
+        // 1. Local CSV log
         appendLog(context, startStr, endStr, elapsedMinutes)
+
+        // 2. Remote Firestore write (fire-and-forget, non-blocking)
+        ActivityTrackerClient.logWorkSession(startMs = start, endMs = end)
+
         return elapsedMinutes
     }
 

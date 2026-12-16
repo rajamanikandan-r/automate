@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "222069656558",
+    "project_id": "acitivity-tracker",
+    "storage_bucket": "acitivity-tracker.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:222069656558:android:312eee23022bf2ae4adcff",
+        "android_client_info": {
+          "package_name": "com.example.automate"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "222069656558-36hq0cae71tnjvhv4kb9qcmppt2cesra.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCqKAV7XbZ6VSt4bnWtBwS13AGThCfGwsc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "222069656558-36hq0cae71tnjvhv4kb9qcmppt2cesra.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

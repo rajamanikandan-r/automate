@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -40,4 +41,8 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
     implementation(libs.androidx.activity)
+
+    // Firebase — BOM ensures all Firebase library versions are consistent
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.firestore)
 }

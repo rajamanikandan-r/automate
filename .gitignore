@@ -16,8 +16,9 @@ captures/
 *.jks
 *.keystore
 
-# Google services (may contain API keys)
-google-services.json
+# google-services.json is intentionally committed — it contains only public
+# Firebase project config (no private keys). The API key it contains is
+# restricted by package name on the Firebase console.
 
 # Lint
 lint/intermediates/

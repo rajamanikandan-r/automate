@@ -20,6 +20,9 @@ import android.os.IBinder
 import android.provider.MediaStore
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class AutomationService : Service() {
 
@@ -42,6 +45,9 @@ class AutomationService : Service() {
     private lateinit var observerThread: HandlerThread
     private lateinit var observerHandler: Handler
 
+    // Coroutine Scope for safe background tasks
+    private val serviceScope = CoroutineScope(Dispatchers.Default)
+
     // ── WiFi ──────────────────────────────────────────────────────────────────
     private lateinit var connectivityManager: ConnectivityManager
     private val wifiNetworkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -51,18 +57,22 @@ class AutomationService : Service() {
             val wifiInfo = caps.transportInfo as? android.net.wifi.WifiInfo ?: return
             val ssid = wifiInfo.ssid.trim('"') // Android returns SSID quoted: "MyNetwork"
             val targetSsid = Prefs.getWifiSsid(this@AutomationService)
-            if (ssid == targetSsid && !WorkTimer.isRunning) {
-                Log.i(TAG, "Connected to office WiFi ($ssid) — starting work timer")
-                WorkTimer.start()
-                updateNotification()
+            serviceScope.launch {
+                if (ssid == targetSsid && !WorkTimer.isRunning) {
+                    Log.i(TAG, "Connected to office WiFi ($ssid) — starting work timer")
+                    WorkTimer.start()
+                    updateNotification()
+                }
             }
         }
 
         override fun onLost(network: Network) {
-            if (WorkTimer.isRunning) {
-                val minutes = WorkTimer.stop(this@AutomationService)
-                Log.i(TAG, "Lost office WiFi — stopped work timer ($minutes min)")
-                updateNotification()
+            serviceScope.launch {
+                if (WorkTimer.isRunning) {
+                    val minutes = WorkTimer.stop(this@AutomationService)
+                    Log.i(TAG, "Lost office WiFi — stopped work timer ($minutes min)")
+                    updateNotification()
+                }
             }
         }
     }
@@ -70,48 +80,45 @@ class AutomationService : Service() {
     // ── Bluetooth ─────────────────────────────────────────────────────────────
     private val bluetoothReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            val action = intent.action ?: return
-            FileLogger.log(context, TAG, "BT broadcast received: $action")
+            serviceScope.launch {
+                val action = intent.action ?: return@launch
+                FileLogger.log(context, TAG, "BT broadcast received: $action")
 
-            val device: BluetoothDevice? =
-                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                val device: BluetoothDevice? =
+                    intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
 
-            if (device == null) {
-                FileLogger.log(context, TAG, "BT broadcast: no device in intent extras")
-                return
-            }
-
-            // device.name requires BLUETOOTH_CONNECT permission on API 31+
-            val deviceName = try {
-                device.name ?: "(null name)"
-            } catch (e: SecurityException) {
-                FileLogger.log(context, TAG, "BT broadcast: SecurityException reading device.name — BLUETOOTH_CONNECT permission missing")
-                return
-            }
-
-            val targetName = Prefs.getBtDeviceName(context)
-            FileLogger.log(context, TAG, "BT broadcast: device='$deviceName' target='$targetName'")
-
-            if (targetName.isBlank()) {
-                FileLogger.log(context, TAG, "BT broadcast: no target device configured in settings — ignoring")
-                return
-            }
-
-            if (!deviceName.equals(targetName, ignoreCase = true)) {
-                FileLogger.log(context, TAG, "BT broadcast: device '$deviceName' does not match target '$targetName' — ignoring")
-                return
-            }
-
-            when (action) {
-                BluetoothDevice.ACTION_ACL_CONNECTED -> {
-                    FileLogger.log(context, TAG, "BT connected to car '$deviceName' — starting OpenTracks")
-                    OpenTracksController.startRecording(context)
-                    updateNotification()
+                if (device == null) {
+                    Log.e(TAG, "BT broadcast: no device in intent extras")
+                    return@launch
                 }
-                BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
-                    FileLogger.log(context, TAG, "BT disconnected from car '$deviceName' — stopping OpenTracks")
-                    OpenTracksController.stopRecording(context)
-                    updateNotification()
+
+                // device.name requires BLUETOOTH_CONNECT permission on API 31+
+                val deviceName = try {
+                    device.name ?: "(null name)"
+                } catch (e: SecurityException) {
+                    Log.e(TAG, "BT broadcast: SecurityException reading device.name", e)
+                    return@launch
+                }
+
+                val targetName = Prefs.getBtDeviceName(context)
+                FileLogger.log(context, TAG, "BT broadcast: device='$deviceName' target='$targetName'")
+
+                if (targetName.isBlank() || !deviceName.equals(targetName, ignoreCase = true)) {
+                    Log.d(TAG, "BT broadcast: device '$deviceName' does not match target '$targetName' — ignoring")
+                    return@launch
+                }
+
+                when (action) {
+                    BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                        FileLogger.log(context, TAG, "BT connected to car '$deviceName' — starting OpenTracks")
+                        OpenTracksController.startRecording(context)
+                        updateNotification()
+                    }
+                    BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                        FileLogger.log(context, TAG, "BT disconnected from car '$deviceName' — stopping OpenTracks")
+                        OpenTracksController.stopRecording(context)
+                        updateNotification()
+                    }
                 }
             }
         }

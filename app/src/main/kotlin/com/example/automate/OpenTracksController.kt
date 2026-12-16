@@ -40,9 +40,10 @@ object OpenTracksController {
         }
         try {
             context.startActivity(intent)
+            FileLogger.log(context, TAG, "startActivity OK: $className")
         } catch (e: Exception) {
-            // ActivityNotFoundException if OpenTracks is not installed
-            Log.e(TAG, "Failed to start OpenTracks activity $className", e)
+            // ActivityNotFoundException if OpenTracks is not installed or package name is wrong
+            FileLogger.log(context, TAG, "startActivity FAILED for $className: ${e.javaClass.simpleName}: ${e.message}")
         }
     }
 }

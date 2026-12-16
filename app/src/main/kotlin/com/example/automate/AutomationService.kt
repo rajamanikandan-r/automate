@@ -70,20 +70,46 @@ class AutomationService : Service() {
     // ── Bluetooth ─────────────────────────────────────────────────────────────
     private val bluetoothReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            val action = intent.action ?: return
+            FileLogger.log(context, TAG, "BT broadcast received: $action")
+
             val device: BluetoothDevice? =
                 intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-            val deviceName = device?.name ?: return
-            val targetName = Prefs.getBtDeviceName(context)
-            if (targetName.isBlank() || !deviceName.equals(targetName, ignoreCase = true)) return
 
-            when (intent.action) {
+            if (device == null) {
+                FileLogger.log(context, TAG, "BT broadcast: no device in intent extras")
+                return
+            }
+
+            // device.name requires BLUETOOTH_CONNECT permission on API 31+
+            val deviceName = try {
+                device.name ?: "(null name)"
+            } catch (e: SecurityException) {
+                FileLogger.log(context, TAG, "BT broadcast: SecurityException reading device.name — BLUETOOTH_CONNECT permission missing")
+                return
+            }
+
+            val targetName = Prefs.getBtDeviceName(context)
+            FileLogger.log(context, TAG, "BT broadcast: device='$deviceName' target='$targetName'")
+
+            if (targetName.isBlank()) {
+                FileLogger.log(context, TAG, "BT broadcast: no target device configured in settings — ignoring")
+                return
+            }
+
+            if (!deviceName.equals(targetName, ignoreCase = true)) {
+                FileLogger.log(context, TAG, "BT broadcast: device '$deviceName' does not match target '$targetName' — ignoring")
+                return
+            }
+
+            when (action) {
                 BluetoothDevice.ACTION_ACL_CONNECTED -> {
-                    Log.i(TAG, "Bluetooth connected to car ($deviceName) — starting OpenTracks")
+                    FileLogger.log(context, TAG, "BT connected to car '$deviceName' — starting OpenTracks")
                     OpenTracksController.startRecording(context)
                     updateNotification()
                 }
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
-                    Log.i(TAG, "Bluetooth disconnected from car ($deviceName) — stopping OpenTracks")
+                    FileLogger.log(context, TAG, "BT disconnected from car '$deviceName' — stopping OpenTracks")
                     OpenTracksController.stopRecording(context)
                     updateNotification()
                 }
@@ -113,6 +139,7 @@ class AutomationService : Service() {
         setupBluetoothMonitor()
         setupMediaObserver()
 
+        FileLogger.log(this, TAG, "AutomationService started")
         Log.i(TAG, "AutomationService started")
     }
 

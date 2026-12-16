@@ -37,6 +37,9 @@ object OpenTracksController {
         val intent = Intent().apply {
             setClassName(PACKAGE, className)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            addFlags(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+            addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY)
         }
         try {
             context.startActivity(intent)

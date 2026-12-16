@@ -72,4 +72,10 @@
         </receiver>
 
     </application>
+
+    <!-- Required on Android 11+ to start activities in other apps -->
+    <queries>
+        <package android:name="de.dennisguse.opentracks.playstore" />
+    </queries>
+
 </manifest>

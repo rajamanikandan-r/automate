@@ -5,39 +5,44 @@ import android.content.Intent
 import android.util.Log
 
 /**
- * Sends start/stop recording intents to OpenTracks.
+ * Sends start/stop recording commands to OpenTracks via explicit Activity intents.
  *
- * OpenTracks exposes a public intent API:
- *   Start: de.dennisguse.opentracks.startRecording
- *   Stop:  de.dennisguse.opentracks.stopRecording
+ * OpenTracks exposes a public Activity API (not a broadcast):
+ *   Start: de.dennisguse.opentracks.publicapi.StartRecording
+ *   Stop:  de.dennisguse.opentracks.publicapi.StopRecording
  *
- * OpenTracks must be installed; if it isn't the intent is simply dropped.
+ * The Play Store package is de.dennisguse.opentracks.playstore.
+ * Both activities are exported=true in OpenTracks' manifest.
+ *
+ * We use FLAG_ACTIVITY_NEW_TASK because the intent is fired from a Service context.
  */
 object OpenTracksController {
 
     private const val TAG = "OpenTracksController"
-    private const val ACTION_START = "de.dennisguse.opentracks.startRecording"
-    private const val ACTION_STOP  = "de.dennisguse.opentracks.stopRecording"
-    private const val PACKAGE      = "de.dennisguse.opentracks"
+    private const val PACKAGE = "de.dennisguse.opentracks.playstore"
+    private const val CLASS_START = "de.dennisguse.opentracks.publicapi.StartRecording"
+    private const val CLASS_STOP  = "de.dennisguse.opentracks.publicapi.StopRecording"
 
     fun startRecording(context: Context) {
-        sendIntent(context, ACTION_START)
-        Log.i(TAG, "Sent startRecording to OpenTracks")
+        sendActivityIntent(context, CLASS_START)
+        Log.i(TAG, "Sent StartRecording intent to OpenTracks")
     }
 
     fun stopRecording(context: Context) {
-        sendIntent(context, ACTION_STOP)
-        Log.i(TAG, "Sent stopRecording to OpenTracks")
+        sendActivityIntent(context, CLASS_STOP)
+        Log.i(TAG, "Sent StopRecording intent to OpenTracks")
     }
 
-    private fun sendIntent(context: Context, action: String) {
-        val intent = Intent(action).apply {
-            `package` = PACKAGE
+    private fun sendActivityIntent(context: Context, className: String) {
+        val intent = Intent().apply {
+            setClassName(PACKAGE, className)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         try {
-            context.sendBroadcast(intent)
+            context.startActivity(intent)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to send intent $action", e)
+            // ActivityNotFoundException if OpenTracks is not installed
+            Log.e(TAG, "Failed to start OpenTracks activity $className", e)
         }
     }
 }

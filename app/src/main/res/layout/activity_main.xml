@@ -15,64 +15,67 @@
             android:text="Automate"
             android:textSize="24sp"
             android:textStyle="bold"
-            android:layout_marginBottom="16dp" />
+            android:layout_marginBottom="24dp" />
 
-        <!-- WiFi SSID -->
+        <!-- ── WiFi ───────────────────────────────────────────────────────── -->
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="4dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Office WiFi Network"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btn_refresh_wifi"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:text="Scan"
+                android:textSize="12sp" />
+
+        </LinearLayout>
+
+        <Spinner
+            android:id="@+id/spinner_wifi"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp"
+            android:background="@drawable/spinner_background"
+            android:padding="12dp" />
+
+        <!-- ── Bluetooth ──────────────────────────────────────────────────── -->
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Office WiFi SSID"
+            android:text="Car Bluetooth Device"
+            android:textStyle="bold"
             android:layout_marginBottom="4dp" />
 
-        <com.google.android.material.textfield.TextInputLayout
+        <Spinner
+            android:id="@+id/spinner_bluetooth"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+            android:layout_marginBottom="24dp"
+            android:background="@drawable/spinner_background"
+            android:padding="12dp" />
 
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/edit_ssid"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="e.g. OfficeWiFi"
-                android:inputType="text"
-                android:singleLine="true" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <!-- Bluetooth device -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Car Bluetooth Device Name"
-            android:layout_marginBottom="4dp" />
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/edit_bt_device"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="e.g. MyCar"
-                android:inputType="text"
-                android:singleLine="true" />
-        </com.google.android.material.textfield.TextInputLayout>
+        <!-- ── Actions ────────────────────────────────────────────────────── -->
 
         <Button
             android:id="@+id/btn_save"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
+            android:layout_marginBottom="8dp"
             android:text="Save Settings" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="?attr/colorControlNormal"
-            android:layout_marginBottom="16dp" />
 
         <Button
             android:id="@+id/btn_start_service"
@@ -85,16 +88,21 @@
             android:id="@+id/btn_stop_service"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
+            android:layout_marginBottom="24dp"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
             android:text="Stop Service" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#888888"
+            android:layout_marginBottom="16dp" />
 
         <TextView
             android:id="@+id/tv_log_path"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="12sp"
-            android:textColor="?attr/colorControlNormal" />
+            android:textSize="12sp" />
 
     </LinearLayout>
 </ScrollView>

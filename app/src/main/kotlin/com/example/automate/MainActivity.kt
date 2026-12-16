@@ -1,8 +1,12 @@
 package com.example.automate
 
 import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.pm.PackageManager
+import android.net.wifi.WifiManager
 import android.os.Bundle
+import android.widget.ArrayAdapter
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -12,17 +16,19 @@ import com.example.automate.databinding.ActivityMainBinding
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private lateinit var wifiManager: WifiManager
+    private lateinit var bluetoothAdapter: BluetoothAdapter
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
-        val allGranted = results.values.all { it }
-        if (allGranted) {
-            startService()
-        } else {
-            Toast.makeText(this, "Some permissions denied — service may not function correctly", Toast.LENGTH_LONG).show()
-            startService() // start anyway; features needing denied permissions will simply not fire
+        if (!results.values.all { it }) {
+            Toast.makeText(this, "Some permissions denied — service may not work correctly", Toast.LENGTH_LONG).show()
         }
+        // Repopulate now that permissions are (hopefully) granted
+        populateWifiDropdown()
+        populateBluetoothDropdown()
+        startService()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,19 +36,30 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // Populate saved settings
-        binding.editSsid.setText(Prefs.getWifiSsid(this))
-        binding.editBtDevice.setText(Prefs.getBtDeviceName(this))
+        wifiManager = applicationContext.getSystemService(WifiManager::class.java)
+        bluetoothAdapter = getSystemService(BluetoothManager::class.java).adapter
+
+        populateWifiDropdown()
+        populateBluetoothDropdown()
+
+        binding.btnRefreshWifi.setOnClickListener {
+            populateWifiDropdown(triggerScan = true)
+        }
 
         binding.btnSave.setOnClickListener {
-            Prefs.setWifiSsid(this, binding.editSsid.text.toString().trim())
-            Prefs.setBtDeviceName(this, binding.editBtDevice.text.toString().trim())
-            Toast.makeText(this, "Settings saved", Toast.LENGTH_SHORT).show()
+            val ssid = binding.spinnerWifi.selectedItem?.toString().orEmpty()
+            val bt   = binding.spinnerBluetooth.selectedItem?.toString().orEmpty()
+            // Don't save the placeholder strings
+            if (!ssid.startsWith("(") && !bt.startsWith("(")) {
+                Prefs.setWifiSsid(this, ssid)
+                Prefs.setBtDeviceName(this, bt)
+                Toast.makeText(this, "Settings saved", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Select a valid network and device first", Toast.LENGTH_SHORT).show()
+            }
         }
 
-        binding.btnStartService.setOnClickListener {
-            requestPermissionsAndStart()
-        }
+        binding.btnStartService.setOnClickListener { requestPermissionsAndStart() }
 
         binding.btnStopService.setOnClickListener {
             AutomationService.stop(this)
@@ -52,33 +69,110 @@ class MainActivity : AppCompatActivity() {
         binding.tvLogPath.text = "Log file: ${WorkTimer.logFilePath(this)}"
     }
 
-    private fun requestPermissionsAndStart() {
-        val needed = mutableListOf<String>()
+    // ── WiFi ─────────────────────────────────────────────────────────────────
 
-        // Fine location is required to read WiFi SSID on Android 10+
-        if (!hasPermission(Manifest.permission.ACCESS_FINE_LOCATION))
-            needed.add(Manifest.permission.ACCESS_FINE_LOCATION)
+    /**
+     * Populates the WiFi spinner from a scan of currently visible networks.
+     * Requires ACCESS_FINE_LOCATION (Android 10+).
+     * [triggerScan] fires a fresh scan; results arrive asynchronously but
+     * getScanResults() still returns the last cached set immediately, which
+     * is good enough for setup purposes.
+     */
+    private fun populateWifiDropdown(triggerScan: Boolean = false) {
+        if (!hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            setWifiSpinnerItems(listOf("(location permission required to scan)"))
+            return
+        }
 
-        // Bluetooth permissions (Android 12+ splits SCAN/CONNECT from legacy BLUETOOTH)
-        if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT))
-            needed.add(Manifest.permission.BLUETOOTH_CONNECT)
+        if (triggerScan) wifiManager.startScan()
 
-        // Read external storage / media images (Android 13+ uses READ_MEDIA_IMAGES)
-        if (!hasPermission(Manifest.permission.READ_MEDIA_IMAGES))
-            needed.add(Manifest.permission.READ_MEDIA_IMAGES)
+        val networks = wifiManager.scanResults
+            .mapNotNull { it.SSID.trim('"').takeIf { s -> s.isNotBlank() } }
+            .distinct()
+            .sorted()
 
-        // POST_NOTIFICATIONS required on Android 13+
-        if (!hasPermission(Manifest.permission.POST_NOTIFICATIONS))
-            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        if (networks.isEmpty()) {
+            setWifiSpinnerItems(listOf("(no networks visible — tap Scan)"))
+            return
+        }
 
-        if (needed.isEmpty()) {
-            startService()
-        } else {
-            permissionLauncher.launch(needed.toTypedArray())
+        setWifiSpinnerItems(networks)
+
+        // Restore saved selection
+        val saved = Prefs.getWifiSsid(this)
+        if (saved.isNotBlank()) {
+            val idx = networks.indexOf(saved)
+            if (idx >= 0) binding.spinnerWifi.setSelection(idx)
         }
     }
 
-    private fun hasPermission(permission: String): Boolean =
+    private fun setWifiSpinnerItems(items: List<String>) {
+        binding.spinnerWifi.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_item,
+            items,
+        ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+    }
+
+    // ── Bluetooth ─────────────────────────────────────────────────────────────
+
+    /**
+     * Populates the Bluetooth spinner from bonded (paired) devices.
+     * getBondedDevices() covers all devices the phone has ever paired with.
+     * Requires BLUETOOTH_CONNECT on Android 12+.
+     */
+    private fun populateBluetoothDropdown() {
+        if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
+            setBluetoothSpinnerItems(listOf("(Bluetooth permission required)"))
+            return
+        }
+
+        val devices = bluetoothAdapter.bondedDevices
+            ?.mapNotNull { it.name?.takeIf { n -> n.isNotBlank() } }
+            ?.sorted()
+            ?: emptyList()
+
+        if (devices.isEmpty()) {
+            setBluetoothSpinnerItems(listOf("(no paired devices found)"))
+            return
+        }
+
+        setBluetoothSpinnerItems(devices)
+
+        // Restore saved selection
+        val saved = Prefs.getBtDeviceName(this)
+        if (saved.isNotBlank()) {
+            val idx = devices.indexOfFirst { it.equals(saved, ignoreCase = true) }
+            if (idx >= 0) binding.spinnerBluetooth.setSelection(idx)
+        }
+    }
+
+    private fun setBluetoothSpinnerItems(items: List<String>) {
+        binding.spinnerBluetooth.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_item,
+            items,
+        ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+    }
+
+    // ── Permissions & service ─────────────────────────────────────────────────
+
+    private fun requestPermissionsAndStart() {
+        val needed = buildList {
+            if (!hasPermission(Manifest.permission.ACCESS_FINE_LOCATION))
+                add(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT))
+                add(Manifest.permission.BLUETOOTH_CONNECT)
+            if (!hasPermission(Manifest.permission.READ_MEDIA_IMAGES))
+                add(Manifest.permission.READ_MEDIA_IMAGES)
+            if (!hasPermission(Manifest.permission.POST_NOTIFICATIONS))
+                add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        if (needed.isEmpty()) startService() else permissionLauncher.launch(needed.toTypedArray())
+    }
+
+    private fun hasPermission(permission: String) =
         ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
     private fun startService() {

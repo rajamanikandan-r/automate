@@ -19,9 +19,9 @@ import android.util.Log
 object OpenTracksController {
 
     private const val TAG = "OpenTracksController"
-    private const val PACKAGE = "de.dennisguse.opentracks.playstore"
-    private const val CLASS_START = "de.dennisguse.opentracks.publicapi.StartRecording"
-    private const val CLASS_STOP  = "de.dennisguse.opentracks.publicapi.StopRecording"
+    private const val PACKAGE = "de.dennisguise.opentracks.playstore"
+    private const val CLASS_START = "de.dennisguise.opentracks.publicapi.StartRecording"
+    private const val CLASS_STOP  = "de.dennisguise.opentracks.publicapi.StopRecording"
 
     fun startRecording(context: Context) {
         sendActivityIntent(context, CLASS_START)

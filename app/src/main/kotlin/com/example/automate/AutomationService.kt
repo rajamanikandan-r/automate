@@ -10,6 +10,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -50,27 +51,40 @@ class AutomationService : Service() {
 
     // ── WiFi ──────────────────────────────────────────────────────────────────
     private lateinit var connectivityManager: ConnectivityManager
-    private val wifiNetworkCallback = object : ConnectivityManager.NetworkCallback() {
+    // FLAG_INCLUDE_LOCATION_INFO is required on Android 12+: without it the
+    // SSID in WifiInfo is redacted ("<unknown ssid>") and never matches.
+    @Volatile private var officeNetwork: Network? = null
+
+    private val wifiNetworkCallback = object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-            // We get the SSID from TransportInfo on Android 10+. The cleaner way
-            // is to query WifiManager after confirming connectivity.
-            val wifiInfo = caps.transportInfo as? android.net.wifi.WifiInfo ?: return
+            val wifiInfo = caps.transportInfo as? android.net.wifi.WifiInfo
+            if (wifiInfo == null) {
+                FileLogger.log(this@AutomationService, TAG, "WiFi caps changed: no WifiInfo")
+                return
+            }
             val ssid = wifiInfo.ssid.trim('"') // Android returns SSID quoted: "MyNetwork"
             val targetSsid = Prefs.getWifiSsid(this@AutomationService)
+            FileLogger.log(this@AutomationService, TAG, "WiFi caps changed: ssid='$ssid' target='$targetSsid'")
             serviceScope.launch {
-                if (ssid == targetSsid && !WorkTimer.isRunning) {
-                    Log.i(TAG, "Connected to office WiFi ($ssid) — starting work timer")
-                    WorkTimer.start()
-                    updateNotification()
+                if (targetSsid.isNotBlank() && ssid == targetSsid) {
+                    officeNetwork = network
+                    if (!WorkTimer.isRunning) {
+                        FileLogger.log(this@AutomationService, TAG, "Connected to office WiFi ($ssid) — starting work timer")
+                        WorkTimer.start()
+                        updateNotification()
+                    }
                 }
             }
         }
 
         override fun onLost(network: Network) {
+            FileLogger.log(this@AutomationService, TAG, "WiFi lost (office=${network == officeNetwork})")
+            if (network != officeNetwork) return
+            officeNetwork = null
             serviceScope.launch {
                 if (WorkTimer.isRunning) {
                     val minutes = WorkTimer.stop(this@AutomationService)
-                    Log.i(TAG, "Lost office WiFi — stopped work timer ($minutes min)")
+                    FileLogger.log(this@AutomationService, TAG, "Lost office WiFi — stopped work timer ($minutes min)")
                     updateNotification()
                 }
             }
@@ -136,7 +150,11 @@ class AutomationService : Service() {
         createNotificationChannel()
 
         // Start as a foreground service immediately.
-        startForeground(NOTIFICATION_ID, buildNotification())
+        startForeground(
+            NOTIFICATION_ID,
+            buildNotification(),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
+        )
 
         // Background thread for the ContentObserver.
         observerThread = HandlerThread("MediaObserverThread").also { it.start() }

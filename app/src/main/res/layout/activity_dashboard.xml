@@ -9,37 +9,11 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="TRINITY"
-                android:textSize="32sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.2"
-                android:textColor="@color/matrix_green" />
-
-            <TextView
-                android:id="@+id/btn_settings"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:padding="12dp"
-                android:text="[settings]"
-                android:textSize="13sp"
-                android:textColor="@color/matrix_green_mid" />
-        </LinearLayout>
-
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="> follow the white rabbit_"
-            android:textSize="13sp"
+            android:textSize="16sp"
             android:textColor="@color/matrix_green_mid"
             android:layout_marginBottom="16dp" />
 
@@ -335,6 +309,15 @@
                 android:layout_height="wrap_content"
                 android:padding="12dp"
                 android:text="[refresh]"
+                android:textSize="13sp"
+                android:textColor="@color/matrix_green_mid" />
+
+            <TextView
+                android:id="@+id/btn_settings"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:padding="12dp"
+                android:text="[settings]"
                 android:textSize="13sp"
                 android:textColor="@color/matrix_green_mid" />
         </LinearLayout>

@@ -274,7 +274,7 @@ class AutomationService : Service() {
             "Not working"
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Trinity")
+            .setContentTitle(if (isRunning) "Online" else "Offline")
             .setContentText(workStatus)
             .setSmallIcon(R.drawable.ic_stat_trinity)
             .setContentIntent(openIntent)

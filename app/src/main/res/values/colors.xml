@@ -12,4 +12,5 @@
     <color name="matrix_green">#FF00FF41</color>
     <color name="matrix_green_mid">#FF00B32C</color>
     <color name="matrix_green_dark">#FF003B00</color>
+    <color name="status_red">#FFFF3B30</color>
 </resources>

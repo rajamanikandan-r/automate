@@ -48,14 +48,20 @@
         android:theme="@style/Theme.Trinity"
         android:supportsRtl="true">
 
+        <!-- Home screen: yesterday + last 7 days (work / steps / sleep) -->
         <activity
-            android:name=".MainActivity"
+            android:name=".DashboardActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Settings: WiFi / Bluetooth selection and service control -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="false" />
 
         <!--
             foregroundServiceType="connectedDevice" covers Bluetooth.

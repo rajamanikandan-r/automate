@@ -32,6 +32,10 @@ class AutomationService : Service() {
         private const val CHANNEL_ID = "automate_fg"
         private const val NOTIFICATION_ID = 1
 
+        /** True while the service is alive (same process, so a plain flag is accurate). */
+        @Volatile var isRunning: Boolean = false
+            private set
+
         fun start(context: Context) {
             val intent = Intent(context, AutomationService::class.java)
             context.startForegroundService(intent)
@@ -147,6 +151,7 @@ class AutomationService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         createNotificationChannel()
 
         // Start as a foreground service immediately.
@@ -173,6 +178,7 @@ class AutomationService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        isRunning = false
         teardownWifiMonitor()
         teardownBluetoothMonitor()
         teardownMediaObserver()
@@ -259,7 +265,7 @@ class AutomationService : Service() {
     private fun buildNotification(): Notification {
         val openIntent = PendingIntent.getActivity(
             this, 0,
-            Intent(this, MainActivity::class.java),
+            Intent(this, DashboardActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE,
         )
         val workStatus = if (WorkTimer.isRunning)

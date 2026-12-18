@@ -67,9 +67,31 @@ class MainActivity : AppCompatActivity() {
         binding.btnStopService.setOnClickListener {
             AutomationService.stop(this)
             Toast.makeText(this, "Service stopped", Toast.LENGTH_SHORT).show()
+            updateServiceStatusDelayed()
         }
 
         binding.tvLogPath.text = "Log file: ${WorkTimer.logFilePath(this)}"
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateServiceStatus()
+    }
+
+    /**
+     * Shows whether the service is running. Start/stop take a moment to reach
+     * onCreate/onDestroy, so the status is re-checked shortly after a tap.
+     */
+    private fun updateServiceStatus() {
+        val running = AutomationService.isRunning
+        binding.tvServiceStatus.text = if (running) "● SERVICE RUNNING" else "○ SERVICE STOPPED"
+        binding.tvServiceStatus.setTextColor(
+            ContextCompat.getColor(this, if (running) R.color.matrix_green else R.color.status_red)
+        )
+    }
+
+    private fun updateServiceStatusDelayed() {
+        binding.tvServiceStatus.postDelayed({ updateServiceStatus() }, 500)
     }
 
     // ── WiFi ─────────────────────────────────────────────────────────────────
@@ -181,6 +203,7 @@ class MainActivity : AppCompatActivity() {
     private fun startService() {
         AutomationService.start(this)
         Toast.makeText(this, "Service started", Toast.LENGTH_SHORT).show()
+        updateServiceStatusDelayed()
         requestOverlayPermissionIfNeeded()
     }
 

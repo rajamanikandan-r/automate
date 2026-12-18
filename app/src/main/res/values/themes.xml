@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Automate" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
-        <item name="colorPrimary">@color/purple_500</item>
-        <item name="colorPrimaryVariant">@color/purple_700</item>
-        <item name="colorOnPrimary">@color/white</item>
+    <style name="Theme.Trinity" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/matrix_green</item>
+        <item name="colorPrimaryVariant">@color/matrix_green_mid</item>
+        <item name="colorOnPrimary">@color/matrix_black</item>
+        <item name="colorSecondary">@color/matrix_green_mid</item>
+        <item name="colorOnSecondary">@color/matrix_black</item>
+        <item name="colorSurface">@color/matrix_black</item>
+        <item name="colorOnSurface">@color/matrix_green</item>
+        <item name="android:colorBackground">@color/matrix_black</item>
+        <item name="android:windowBackground">@color/matrix_black</item>
+        <item name="android:statusBarColor">@color/matrix_black</item>
+        <item name="android:navigationBarColor">@color/matrix_black</item>
+        <item name="android:textColorPrimary">@color/matrix_green</item>
+        <item name="android:textColorSecondary">@color/matrix_green_mid</item>
+        <item name="android:fontFamily">monospace</item>
     </style>
 </resources>

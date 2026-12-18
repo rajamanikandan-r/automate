@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bright green "T" (Trinity) built from glyph-like blocks, inside the 66dp safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#00FF41" android:pathData="M30,32h48v10h-48z M49,42h10v36h-10z" />
+    <path android:fillColor="#B300FF41" android:pathData="M30,46h6v6h-6z M72,46h6v6h-6z M40,60h6v6h-6z M62,64h6v6h-6z" />
+</vector>

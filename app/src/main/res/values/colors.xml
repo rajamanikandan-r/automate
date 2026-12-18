@@ -6,4 +6,10 @@
     <color name="teal_200">#FF03DAC5</color>
     <color name="white">#FFFFFFFF</color>
     <color name="black">#FF000000</color>
+
+    <!-- Matrix theme -->
+    <color name="matrix_black">#FF050805</color>
+    <color name="matrix_green">#FF00FF41</color>
+    <color name="matrix_green_mid">#FF00B32C</color>
+    <color name="matrix_green_dark">#FF003B00</color>
 </resources>

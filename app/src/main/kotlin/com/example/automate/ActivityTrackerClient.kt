@@ -17,7 +17,7 @@ import java.util.Locale
  *   date:      "2026-12-15",       // YYYY-MM-DD local date of session start
  *   startTime: "09:01",            // HH:mm local time
  *   endTime:   "17:30",            // HH:mm local time
- *   duration:  509,                // minutes
+ *   duration:  8.5,                // hours (decimal), e.g. 8h30m -> 8.5
  *   source:    "automate-android", // so you can tell these apart in the web UI
  *   timestamp: 1734300000000       // epoch ms of session start (used for ordering)
  * }
@@ -40,13 +40,15 @@ object ActivityTrackerClient {
     fun logWorkSession(startMs: Long, endMs: Long) {
         val startDate  = Date(startMs)
         val durationMinutes = ((endMs - startMs) / 60_000L).toInt()
+        // Hours as a decimal, rounded to 2 places (8h30m -> 8.5)
+        val durationHours = Math.round(durationMinutes / 60.0 * 100) / 100.0
 
         val record = hashMapOf(
             "actionId"  to "work",
             "date"      to dateFmt.format(startDate),
             "startTime" to timeFmt.format(startDate),
             "endTime"   to timeFmt.format(Date(endMs)),
-            "duration"  to durationMinutes,
+            "duration"  to durationHours,
             "source"    to "automate-android",
             "timestamp" to startMs,
         )
@@ -55,7 +57,7 @@ object ActivityTrackerClient {
             .collection(COLLECTION)
             .add(record)
             .addOnSuccessListener { docRef ->
-                Log.i(TAG, "Work session logged to Firestore: ${docRef.id} ($durationMinutes min)")
+                Log.i(TAG, "Work session logged to Firestore: ${docRef.id} ($durationHours h)")
             }
             .addOnFailureListener { e ->
                 Log.e(TAG, "Failed to log work session to Firestore", e)

@@ -248,7 +248,7 @@ class AutomationService : Service() {
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Automate",
+            "Trinity",
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
             description = "Background automation service"
@@ -268,9 +268,9 @@ class AutomationService : Service() {
             "Not working"
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Automate")
+            .setContentTitle("Trinity")
             .setContentText(workStatus)
-            .setSmallIcon(android.R.drawable.ic_menu_manage)
+            .setSmallIcon(R.drawable.ic_stat_trinity)
             .setContentIntent(openIntent)
             .setOngoing(true)
             .build()

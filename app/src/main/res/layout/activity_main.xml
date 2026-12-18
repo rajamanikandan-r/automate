@@ -12,9 +12,18 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Automate"
-            android:textSize="24sp"
+            android:text="TRINITY"
+            android:textSize="32sp"
             android:textStyle="bold"
+            android:letterSpacing="0.2"
+            android:textColor="@color/matrix_green" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="> follow the white rabbit_"
+            android:textSize="13sp"
+            android:textColor="@color/matrix_green_mid"
             android:layout_marginBottom="24dp" />
 
         <!-- ── WiFi ───────────────────────────────────────────────────────── -->
@@ -95,13 +104,14 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#888888"
+            android:background="@color/matrix_green_dark"
             android:layout_marginBottom="16dp" />
 
         <TextView
             android:id="@+id/tv_log_path"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:textColor="@color/matrix_green_mid"
             android:textSize="12sp" />
 
     </LinearLayout>

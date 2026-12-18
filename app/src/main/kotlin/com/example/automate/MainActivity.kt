@@ -3,9 +3,12 @@ package com.example.automate
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.ArrayAdapter
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -178,5 +181,18 @@ class MainActivity : AppCompatActivity() {
     private fun startService() {
         AutomationService.start(this)
         Toast.makeText(this, "Service started", Toast.LENGTH_SHORT).show()
+        requestOverlayPermissionIfNeeded()
+    }
+
+    /**
+     * "Display over other apps" lets the service launch OpenTracks while the
+     * app is in the background (Android blocks background activity starts otherwise).
+     */
+    private fun requestOverlayPermissionIfNeeded() {
+        if (Settings.canDrawOverlays(this)) return
+        Toast.makeText(this, "Allow \"Display over other apps\" so OpenTracks can start in the background", Toast.LENGTH_LONG).show()
+        startActivity(
+            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+        )
     }
 }

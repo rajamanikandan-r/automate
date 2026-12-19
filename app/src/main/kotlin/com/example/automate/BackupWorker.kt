@@ -17,6 +17,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -164,7 +165,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val buffer = ByteArray(BackupConfig.CHUNK_SIZE)
         try {
             while (offset < item.size) {
-                ensureActive()
+                currentCoroutineContext().ensureActive()
                 if (stream == null || streamPos != offset) {
                     stream?.close()
                     stream = openStream(item)
@@ -189,7 +190,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val buf = ByteArray(256 * 1024)
         openStream(item).use { s ->
             while (true) {
-                ensureActive()
+                currentCoroutineContext().ensureActive()
                 val n = s.read(buf)
                 if (n < 0) break
                 md.update(buf, 0, n)

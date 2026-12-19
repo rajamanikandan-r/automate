@@ -241,6 +241,13 @@ class AutomationService : Service() {
             /* notifyForDescendants = */ true,
             mediaObserver,
         )
+        contentResolver.registerContentObserver(
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            /* notifyForDescendants = */ true,
+            mediaObserver,
+        )
+        // Pick up anything taken while the service was not running.
+        BackupScheduler.onNewMedia(this)
     }
 
     private fun teardownMediaObserver() {

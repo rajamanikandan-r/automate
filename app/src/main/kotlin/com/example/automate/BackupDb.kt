@@ -31,6 +31,7 @@ class BackupDb private constructor(context: Context) :
         private const val KEY_TOTAL = "total"
         private const val KEY_STARTED = "first_backup_started"
         private const val KEY_LAST_ERROR = "last_error"
+        private const val KEY_AUTO = "auto_backup"
 
         @Volatile private var instance: BackupDb? = null
         fun get(context: Context): BackupDb =
@@ -108,6 +109,11 @@ class BackupDb private constructor(context: Context) :
     var firstBackupStarted: Boolean
         get() = prefs.getBoolean(KEY_STARTED, false)
         set(value) = prefs.edit().putBoolean(KEY_STARTED, value).apply()
+
+    /** True after the user taps Start, false after Pause. New media only triggers a backup while true. */
+    var autoBackup: Boolean
+        get() = prefs.getBoolean(KEY_AUTO, false)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO, value).apply()
 
     var lastError: String?
         get() = prefs.getString(KEY_LAST_ERROR, null)

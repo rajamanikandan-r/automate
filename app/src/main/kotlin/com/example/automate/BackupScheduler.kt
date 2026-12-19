@@ -16,8 +16,20 @@ object BackupScheduler {
 
     private const val WORK_NAME = "trinity_media_backup"
 
+    /** User tapped Start: back up everything now and keep backing up new media. */
     fun start(context: Context) {
-        BackupDb.get(context).resetFailed()
+        val db = BackupDb.get(context)
+        db.resetFailed()
+        db.autoBackup = true
+        enqueue(context)
+    }
+
+    /** New photo/video detected (or service started). Does nothing unless backup was started and not paused. */
+    fun onNewMedia(context: Context) {
+        if (BackupDb.get(context).autoBackup) enqueue(context)
+    }
+
+    private fun enqueue(context: Context) {
         val request = OneTimeWorkRequestBuilder<BackupWorker>()
             .setConstraints(
                 Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
@@ -29,6 +41,7 @@ object BackupScheduler {
     }
 
     fun pause(context: Context) {
+        BackupDb.get(context).autoBackup = false
         WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
     }
 

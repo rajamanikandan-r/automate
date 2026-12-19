@@ -45,43 +45,51 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         showProgress("Scanning media…", indeterminate = true)
 
-        val items = MediaScanner.scanAll(applicationContext)
-        total = items.size
-        db.total = total
-        done = items.count { isUploaded(it) }
         db.firstBackupStarted = true
 
         var failures = 0
-        for (item in items) {
-            ensureActive()
-            val rec = db.find(item.key)
-            if (isUploaded(item)) continue
-            if (rec != null && rec.status == BackupDb.FAILED && rec.attempts >= BackupConfig.MAX_ATTEMPTS &&
-                rec.size == item.size && rec.modified == item.modified
-            ) {
-                failures++
-                continue
-            }
+        var progressed: Boolean
+        // Rescan after every pass that uploaded something: photos taken during the run are picked up.
+        do {
+            progressed = false
+            failures = 0
+            val items = MediaScanner.scanAll(applicationContext)
+            total = items.size
+            db.total = total
+            done = items.count { isUploaded(it) }
 
-            showProgress("Backing up $done / $total")
-            try {
-                process(item, rec)
-                done++
-                db.lastError = null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ServerRejectedException) {
-                failures++
-                recordFailure(item, rec, e)
-            } catch (e: IOException) {
-                // Network or server trouble: stop and let WorkManager retry with backoff.
-                db.lastError = "${item.name}: ${e.message}"
-                return@withContext Result.retry()
-            } catch (e: Exception) {
-                failures++
-                recordFailure(item, rec, e)
+            for (item in items) {
+                ensureActive()
+                val rec = db.find(item.key)
+                if (isUploaded(item)) continue
+                if (rec != null && rec.status == BackupDb.FAILED && rec.attempts >= BackupConfig.MAX_ATTEMPTS &&
+                    rec.size == item.size && rec.modified == item.modified
+                ) {
+                    failures++
+                    continue
+                }
+
+                showProgress("Backing up $done / $total")
+                try {
+                    process(item, rec)
+                    done++
+                    progressed = true
+                    db.lastError = null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ServerRejectedException) {
+                    failures++
+                    recordFailure(item, rec, e)
+                } catch (e: IOException) {
+                    // Network or server trouble: stop and let WorkManager retry with backoff.
+                    db.lastError = "${item.name}: ${e.message}"
+                    return@withContext Result.retry()
+                } catch (e: Exception) {
+                    failures++
+                    recordFailure(item, rec, e)
+                }
             }
-        }
+        } while (progressed)
 
         showProgress("Backup finished: $done / $total", indeterminate = false)
         if (failures == 0) db.lastError = null

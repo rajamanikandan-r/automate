@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.ArrayAdapter
 import android.widget.Toast
+import androidx.lifecycle.Observer
+import androidx.work.WorkInfo
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -32,6 +34,32 @@ class MainActivity : AppCompatActivity() {
         populateWifiDropdown()
         populateBluetoothDropdown()
         startService()
+    }
+
+    private val backupPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        if (hasPermission(Manifest.permission.READ_MEDIA_IMAGES) &&
+            hasPermission(Manifest.permission.READ_MEDIA_VIDEO)
+        ) {
+            BackupScheduler.start(this)
+            Toast.makeText(this, "Backup started (waits for Wi-Fi)", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(
+                this,
+                "Allow access to all photos and videos to back up",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+        refreshBackupStatus()
+    }
+
+    private var backupInfo: WorkInfo? = null
+    private val backupPoll = object : Runnable {
+        override fun run() {
+            refreshBackupStatus()
+            binding.tvBackupStatus.postDelayed(this, 2000)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,12 +98,54 @@ class MainActivity : AppCompatActivity() {
             updateServiceStatusDelayed()
         }
 
+        binding.btnStartBackup.setOnClickListener { requestBackupPermissionsAndStart() }
+        binding.btnPauseBackup.setOnClickListener {
+            BackupScheduler.pause(this)
+            Toast.makeText(this, "Backup paused", Toast.LENGTH_SHORT).show()
+        }
+        BackupScheduler.workInfos(this).observe(this, Observer { infos ->
+            backupInfo = infos.firstOrNull()
+            refreshBackupStatus()
+        })
+
         binding.tvLogPath.text = "Log file: ${WorkTimer.logFilePath(this)}"
     }
 
     override fun onResume() {
         super.onResume()
         updateServiceStatus()
+        binding.tvBackupStatus.post(backupPoll)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        binding.tvBackupStatus.removeCallbacks(backupPoll)
+    }
+
+    private fun refreshBackupStatus() {
+        val db = BackupDb.get(this)
+        val uploaded = db.count(BackupDb.UPLOADED)
+        val failed = db.count(BackupDb.FAILED)
+        val state = BackupScheduler.describe(backupInfo)
+        val failedText = if (failed > 0) "  ($failed failed)" else ""
+        binding.tvBackupStatus.text = "$state\n$uploaded / ${db.total} uploaded$failedText"
+        binding.tvBackupError.text = db.lastError?.let { "last error: $it" }.orEmpty()
+    }
+
+    private fun requestBackupPermissionsAndStart() {
+        val needed = buildList {
+            add(Manifest.permission.READ_MEDIA_IMAGES)
+            add(Manifest.permission.READ_MEDIA_VIDEO)
+            add(Manifest.permission.ACCESS_MEDIA_LOCATION)
+            add(Manifest.permission.POST_NOTIFICATIONS)
+        }.filter { !hasPermission(it) }
+        if (needed.isEmpty()) {
+            BackupScheduler.start(this)
+            Toast.makeText(this, "Backup started (waits for Wi-Fi)", Toast.LENGTH_SHORT).show()
+            refreshBackupStatus()
+        } else {
+            backupPermissionLauncher.launch(needed.toTypedArray())
+        }
     }
 
     /**

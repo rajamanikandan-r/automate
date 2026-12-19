@@ -41,6 +41,7 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
     implementation(libs.androidx.activity)
+    implementation(libs.androidx.work.runtime)
 
     // Firebase — BOM ensures all Firebase library versions are consistent
     implementation(platform(libs.firebase.bom))

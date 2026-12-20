@@ -26,15 +26,25 @@
             android:textColor="@color/matrix_green_mid"
             android:layout_marginBottom="8dp" />
 
+        <!-- ── Service state: Online / Offline ─────────────────────────────── -->
+
         <TextView
             android:id="@+id/tv_service_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textSize="15sp"
             android:textStyle="bold"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:id="@+id/tv_problems"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/status_red"
+            android:textSize="12sp"
             android:layout_marginBottom="24dp" />
 
-        <!-- ── WiFi ───────────────────────────────────────────────────────── -->
+        <!-- ── Settings ────────────────────────────────────────────────────── -->
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -64,11 +74,9 @@
             android:id="@+id/spinner_wifi"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="24dp"
+            android:layout_marginBottom="16dp"
             android:background="@drawable/spinner_background"
             android:padding="12dp" />
-
-        <!-- ── Bluetooth ──────────────────────────────────────────────────── -->
 
         <TextView
             android:layout_width="wrap_content"
@@ -81,33 +89,32 @@
             android:id="@+id/spinner_bluetooth"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="24dp"
+            android:layout_marginBottom="16dp"
             android:background="@drawable/spinner_background"
             android:padding="12dp" />
 
-        <!-- ── Actions ────────────────────────────────────────────────────── -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Garmin Personal API key"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/et_garmin_key"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Paste key (daily sync runs ~08:00)"
+            android:inputType="textPassword"
+            android:importantForAutofill="no"
+            android:singleLine="true"
+            android:layout_marginBottom="16dp" />
 
         <Button
             android:id="@+id/btn_save"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="Save Settings" />
-
-        <Button
-            android:id="@+id/btn_start_service"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="Start Automation Service" />
-
-        <Button
-            android:id="@+id/btn_stop_service"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
             android:layout_marginBottom="24dp"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:text="Stop Service" />
+            android:text="Save Settings" />
 
         <View
             android:layout_width="match_parent"
@@ -115,14 +122,47 @@
             android:background="@color/matrix_green_dark"
             android:layout_marginBottom="16dp" />
 
-        <!-- ── Media backup ───────────────────────────────────────────────── -->
+        <!-- ── Service controls ────────────────────────────────────────────── -->
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Media Backup (Wi-Fi only)"
+            android:text="Service"
             android:textStyle="bold"
-            android:layout_marginBottom="4dp" />
+            android:layout_marginBottom="8dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="24dp">
+
+            <Button
+                android:id="@+id/btn_pause"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:text="Pause" />
+
+            <Button
+                android:id="@+id/btn_restart"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:text="Restart" />
+
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/matrix_green_dark"
+            android:layout_marginBottom="16dp" />
+
+        <!-- ── Read-only activity ──────────────────────────────────────────── -->
 
         <TextView
             android:id="@+id/tv_backup_status"
@@ -140,25 +180,12 @@
             android:textSize="12sp"
             android:layout_marginBottom="8dp" />
 
-        <Button
-            android:id="@+id/btn_start_backup"
-            android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/tv_garmin_status"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="Start Backup" />
-
-        <Button
-            android:id="@+id/btn_pause_backup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="24dp"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:text="Pause Backup" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@color/matrix_green_dark"
+            android:textColor="@color/matrix_green"
+            android:textSize="12sp"
             android:layout_marginBottom="16dp" />
 
         <TextView

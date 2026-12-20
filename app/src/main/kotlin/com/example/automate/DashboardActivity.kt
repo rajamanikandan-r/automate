@@ -52,10 +52,19 @@ class DashboardActivity : AppCompatActivity() {
         b.tvWorkGoal.text = "goal ${GOAL_WORK_H.toInt()} h"
         b.tvStepsGoal.text = "goal ${"%,d".format(GOAL_STEPS.toInt())}"
         b.tvSleepGoal.text = "goal ${GOAL_SLEEP_H.toInt()} h"
+
+        // First launch after install: open settings so the permissions get requested.
+        if (savedInstanceState == null && ServiceHealth.missingPermissions(this).isNotEmpty()) {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_REQUEST_PERMISSIONS, true)
+            )
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        ServiceControl.ensureStarted(this) // starts Trinity if it is not paused and not running
         load()
         handler.post(ticker)
     }

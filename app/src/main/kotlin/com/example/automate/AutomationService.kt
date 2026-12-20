@@ -44,6 +44,15 @@ class AutomationService : Service() {
         fun stop(context: Context) {
             context.stopService(Intent(context, AutomationService::class.java))
         }
+
+        private const val ACTION_REFRESH = "com.example.automate.REFRESH_NOTIFICATION"
+        private const val REFRESH_INTERVAL_MS = 5 * 60_000L
+
+        /** Re-evaluates Online/Offline and redraws the notification (no-op if not running). */
+        fun refreshNotification(context: Context) {
+            if (!isRunning) return
+            context.startService(Intent(context, AutomationService::class.java).setAction(ACTION_REFRESH))
+        }
     }
 
     // ── Background thread for ContentObserver callbacks ──────────────────────
@@ -168,17 +177,21 @@ class AutomationService : Service() {
         setupWifiMonitor()
         setupBluetoothMonitor()
         setupMediaObserver()
+        scheduleStatusRefresh()
 
         FileLogger.log(this, TAG, "AutomationService started")
         Log.i(TAG, "AutomationService started")
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
-        START_STICKY // restart automatically if killed
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_REFRESH) updateNotification()
+        return START_STICKY // restart automatically if killed
+    }
 
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
+        observerHandler.removeCallbacksAndMessages(null)
         teardownWifiMonitor()
         teardownBluetoothMonitor()
         teardownMediaObserver()
@@ -246,8 +259,17 @@ class AutomationService : Service() {
             /* notifyForDescendants = */ true,
             mediaObserver,
         )
-        // Pick up anything taken while the service was not running.
-        BackupScheduler.onNewMedia(this)
+        // Start backup (also picks up anything taken while the service was not running)
+        // and make sure the daily Garmin sync is scheduled.
+        ServiceControl.applyJobs(this, retryFailed = true)
+    }
+
+    /** Re-check Online/Offline now and then, so a revoked permission or failed sync shows up. */
+    private fun scheduleStatusRefresh() {
+        observerHandler.postDelayed({
+            updateNotification()
+            scheduleStatusRefresh()
+        }, REFRESH_INTERVAL_MS)
     }
 
     private fun teardownMediaObserver() {
@@ -280,9 +302,16 @@ class AutomationService : Service() {
         else
             "Not working"
 
+        val problems = ServiceHealth.problems(this)
+        val statusText = when {
+            problems.isEmpty() -> workStatus
+            problems.size == 1 -> problems[0]
+            else -> "${problems[0]} (+${problems.size - 1} more)"
+        }
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(if (isRunning) "Online" else "Offline")
-            .setContentText(workStatus)
+            .setContentTitle(if (problems.isEmpty()) "Online" else "Offline")
+            .setContentText(statusText)
             .setSmallIcon(R.drawable.ic_stat_trinity)
             .setContentIntent(openIntent)
             .setOngoing(true)

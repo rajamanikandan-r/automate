@@ -4,61 +4,60 @@ import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.ArrayAdapter
 import android.widget.Toast
-import androidx.lifecycle.Observer
-import androidx.work.WorkInfo
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Observer
+import androidx.work.WorkInfo
 import com.example.automate.databinding.ActivityMainBinding
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
+/**
+ * Settings: office WiFi and car Bluetooth (pick from lists) and Garmin key (one Save button),
+ * the Online/Offline state of the Trinity service, and Pause / Restart.
+ */
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        /** Set by the dashboard on first launch so the permission dialogs appear right away. */
+        const val EXTRA_REQUEST_PERMISSIONS = "request_permissions"
+    }
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var wifiManager: WifiManager
     private lateinit var bluetoothAdapter: BluetoothAdapter
+    private var backupInfo: WorkInfo? = null
+
+    /** Runs once the permission dialog is answered (granted or not). */
+    private var afterPermissions: (() -> Unit)? = null
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         if (!results.values.all { it }) {
-            Toast.makeText(this, "Some permissions denied — service may not work correctly", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Some permissions denied: Trinity will show Offline", Toast.LENGTH_LONG).show()
         }
-        // Repopulate now that permissions are (hopefully) granted
+        val action = afterPermissions
+        afterPermissions = null
+        // Permissions may have just been granted: fill the lists.
         populateWifiDropdown()
         populateBluetoothDropdown()
-        startService()
+        action?.invoke()
+        refreshStatus()
     }
 
-    private val backupPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) {
-        if (hasPermission(Manifest.permission.READ_MEDIA_IMAGES) &&
-            hasPermission(Manifest.permission.READ_MEDIA_VIDEO)
-        ) {
-            BackupScheduler.start(this)
-            Toast.makeText(this, "Backup started (waits for Wi-Fi)", Toast.LENGTH_SHORT).show()
-        } else {
-            Toast.makeText(
-                this,
-                "Allow access to all photos and videos to back up",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-        refreshBackupStatus()
-    }
-
-    private var backupInfo: WorkInfo? = null
-    private val backupPoll = object : Runnable {
+    private val poll = object : Runnable {
         override fun run() {
-            refreshBackupStatus()
-            binding.tvBackupStatus.postDelayed(this, 2000)
+            refreshStatus()
+            binding.tvServiceStatus.postDelayed(this, 2000)
         }
     }
 
@@ -72,209 +71,166 @@ class MainActivity : AppCompatActivity() {
 
         populateWifiDropdown()
         populateBluetoothDropdown()
+        binding.btnRefreshWifi.setOnClickListener { populateWifiDropdown(triggerScan = true) }
 
-        binding.btnRefreshWifi.setOnClickListener {
-            populateWifiDropdown(triggerScan = true)
+        binding.etGarminKey.setText(Prefs.getGarminApiKey(this))
+
+        binding.btnSave.setOnClickListener { save() }
+
+        binding.btnPause.setOnClickListener {
+            ServiceControl.pause(this)
+            Toast.makeText(this, "Trinity paused", Toast.LENGTH_SHORT).show()
+            refreshStatus()
         }
 
-        binding.btnSave.setOnClickListener {
-            val ssid = binding.spinnerWifi.selectedItem?.toString().orEmpty()
-            val bt   = binding.spinnerBluetooth.selectedItem?.toString().orEmpty()
-            // Don't save the placeholder strings
-            if (!ssid.startsWith("(") && !bt.startsWith("(")) {
-                Prefs.setWifiSsid(this, ssid)
-                Prefs.setBtDeviceName(this, bt)
-                Toast.makeText(this, "Settings saved", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, "Select a valid network and device first", Toast.LENGTH_SHORT).show()
+        binding.btnRestart.setOnClickListener {
+            withPermissions {
+                ServiceControl.restart(this)
+                Toast.makeText(this, "Trinity restarted", Toast.LENGTH_SHORT).show()
+                requestOverlayPermissionIfNeeded()
+                refreshStatus()
             }
         }
 
-        binding.btnStartService.setOnClickListener { requestPermissionsAndStart() }
-
-        binding.btnStopService.setOnClickListener {
-            AutomationService.stop(this)
-            Toast.makeText(this, "Service stopped", Toast.LENGTH_SHORT).show()
-            updateServiceStatusDelayed()
-        }
-
-        binding.btnStartBackup.setOnClickListener { requestBackupPermissionsAndStart() }
-        binding.btnPauseBackup.setOnClickListener {
-            BackupScheduler.pause(this)
-            Toast.makeText(this, "Backup paused", Toast.LENGTH_SHORT).show()
-        }
         BackupScheduler.workInfos(this).observe(this, Observer { infos ->
             backupInfo = infos.firstOrNull()
-            refreshBackupStatus()
+            refreshStatus()
         })
 
         binding.tvLogPath.text = "Log file: ${WorkTimer.logFilePath(this)}"
+
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_REQUEST_PERMISSIONS, false)) {
+            withPermissions {
+                ServiceControl.ensureStarted(this)
+                requestOverlayPermissionIfNeeded()
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        updateServiceStatus()
-        binding.tvBackupStatus.post(backupPoll)
+        binding.tvServiceStatus.post(poll)
     }
 
     override fun onPause() {
         super.onPause()
-        binding.tvBackupStatus.removeCallbacks(backupPoll)
+        binding.tvServiceStatus.removeCallbacks(poll)
     }
 
-    private fun refreshBackupStatus() {
+    // ── Save ─────────────────────────────────────────────────────────────────
+
+    /** Saves WiFi, Bluetooth and Garmin key together, then applies them. */
+    private fun save() {
+        val key = binding.etGarminKey.text.toString().trim()
+        // Placeholder entries like "(no networks visible)" start with "(": keep the old value then.
+        val ssid = binding.spinnerWifi.selectedItem?.toString().orEmpty()
+        val bt = binding.spinnerBluetooth.selectedItem?.toString().orEmpty()
+        if (ssid.isNotEmpty() && !ssid.startsWith("(")) Prefs.setWifiSsid(this, ssid)
+        if (bt.isNotEmpty() && !bt.startsWith("(")) Prefs.setBtDeviceName(this, bt)
+        Prefs.setGarminApiKey(this, key)
+        if (key.isEmpty()) GarminScheduler.cancel(this)
+
+        Toast.makeText(this, "Settings saved", Toast.LENGTH_SHORT).show()
+        withPermissions {
+            ServiceControl.ensureStarted(this)   // no-op while paused
+            AutomationService.refreshNotification(this)
+            requestOverlayPermissionIfNeeded()
+        }
+        refreshStatus()
+    }
+
+    // ── Status ───────────────────────────────────────────────────────────────
+
+    private fun refreshStatus() {
+        val problems = ServiceHealth.problems(this)
+        val online = problems.isEmpty()
+        binding.tvServiceStatus.text = if (online) "● ONLINE" else "○ OFFLINE"
+        binding.tvServiceStatus.setTextColor(
+            ContextCompat.getColor(this, if (online) R.color.matrix_green else R.color.status_red)
+        )
+        binding.tvProblems.text = problems.joinToString("\n") { "• $it" }
+
         val db = BackupDb.get(this)
-        val uploaded = db.count(BackupDb.UPLOADED)
         val failed = db.count(BackupDb.FAILED)
-        val state = BackupScheduler.describe(backupInfo)
         val failedText = if (failed > 0) "  ($failed failed)" else ""
-        binding.tvBackupStatus.text = "$state\n$uploaded / ${db.total} uploaded$failedText"
+        binding.tvBackupStatus.text =
+            "Backup: ${BackupScheduler.describe(backupInfo)}  ${db.count(BackupDb.UPLOADED)} / ${db.total} uploaded$failedText"
         binding.tvBackupError.text = db.lastError?.let { "last error: $it" }.orEmpty()
-    }
 
-    private fun requestBackupPermissionsAndStart() {
-        val needed = buildList {
-            add(Manifest.permission.READ_MEDIA_IMAGES)
-            add(Manifest.permission.READ_MEDIA_VIDEO)
-            add(Manifest.permission.ACCESS_MEDIA_LOCATION)
-            add(Manifest.permission.POST_NOTIFICATIONS)
-        }.filter { !hasPermission(it) }
-        if (needed.isEmpty()) {
-            BackupScheduler.start(this)
-            Toast.makeText(this, "Backup started (waits for Wi-Fi)", Toast.LENGTH_SHORT).show()
-            refreshBackupStatus()
+        val last = Prefs.getGarminLastSync(this)
+        binding.tvGarminStatus.text = if (last.isEmpty()) {
+            "Garmin: never synced"
         } else {
-            backupPermissionLauncher.launch(needed.toTypedArray())
+            val ms = last.substringBefore('|').toLongOrNull() ?: 0L
+            val whenText = SimpleDateFormat("EEE d MMM HH:mm", Locale.US).format(Date(ms))
+            "Garmin: last run $whenText, ${last.substringAfter('|')}"
         }
     }
 
-    /**
-     * Shows whether the service is running. Start/stop take a moment to reach
-     * onCreate/onDestroy, so the status is re-checked shortly after a tap.
-     */
-    private fun updateServiceStatus() {
-        val running = AutomationService.isRunning
-        binding.tvServiceStatus.text = if (running) "● SERVICE RUNNING" else "○ SERVICE STOPPED"
-        binding.tvServiceStatus.setTextColor(
-            ContextCompat.getColor(this, if (running) R.color.matrix_green else R.color.status_red)
-        )
-    }
-
-    private fun updateServiceStatusDelayed() {
-        binding.tvServiceStatus.postDelayed({ updateServiceStatus() }, 500)
-    }
-
-    // ── WiFi ─────────────────────────────────────────────────────────────────
+    // ── WiFi and Bluetooth lists ─────────────────────────────────────────────
 
     /**
-     * Populates the WiFi spinner from a scan of currently visible networks.
-     * Requires ACCESS_FINE_LOCATION (Android 10+).
-     * [triggerScan] fires a fresh scan; results arrive asynchronously but
-     * getScanResults() still returns the last cached set immediately, which
-     * is good enough for setup purposes.
+     * Fills the WiFi spinner from visible networks (needs location permission).
+     * The saved network is always listed, even when out of range.
      */
     private fun populateWifiDropdown(triggerScan: Boolean = false) {
-        if (!hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)) {
-            setWifiSpinnerItems(listOf("(location permission required to scan)"))
+        if (!ServiceHealth.has(this, Manifest.permission.ACCESS_FINE_LOCATION)) {
+            setSpinnerItems(binding.spinnerWifi, listOf("(location permission required to scan)"))
             return
         }
-
         if (triggerScan) wifiManager.startScan()
 
-        val networks = wifiManager.scanResults
-            .mapNotNull { it.SSID.trim('"').takeIf { s -> s.isNotBlank() } }
+        val saved = Prefs.getWifiSsid(this)
+        val networks = (wifiManager.scanResults
+            .mapNotNull { it.SSID.trim('"').takeIf { s -> s.isNotBlank() } } + listOfNotNull(saved.takeIf { it.isNotBlank() }))
             .distinct()
             .sorted()
 
         if (networks.isEmpty()) {
-            setWifiSpinnerItems(listOf("(no networks visible — tap Scan)"))
+            setSpinnerItems(binding.spinnerWifi, listOf("(no networks visible, tap Scan)"))
             return
         }
-
-        setWifiSpinnerItems(networks)
-
-        // Restore saved selection
-        val saved = Prefs.getWifiSsid(this)
-        if (saved.isNotBlank()) {
-            val idx = networks.indexOf(saved)
-            if (idx >= 0) binding.spinnerWifi.setSelection(idx)
-        }
+        setSpinnerItems(binding.spinnerWifi, networks)
+        val idx = networks.indexOf(saved)
+        if (idx >= 0) binding.spinnerWifi.setSelection(idx)
     }
 
-    private fun setWifiSpinnerItems(items: List<String>) {
-        binding.spinnerWifi.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_item,
-            items,
-        ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
-    }
-
-    // ── Bluetooth ─────────────────────────────────────────────────────────────
-
-    /**
-     * Populates the Bluetooth spinner from bonded (paired) devices.
-     * getBondedDevices() covers all devices the phone has ever paired with.
-     * Requires BLUETOOTH_CONNECT on Android 12+.
-     */
+    /** Fills the Bluetooth spinner from paired devices (needs Bluetooth permission). */
     private fun populateBluetoothDropdown() {
-        if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
-            setBluetoothSpinnerItems(listOf("(Bluetooth permission required)"))
+        if (!ServiceHealth.has(this, Manifest.permission.BLUETOOTH_CONNECT)) {
+            setSpinnerItems(binding.spinnerBluetooth, listOf("(Bluetooth permission required)"))
             return
         }
-
         val devices = bluetoothAdapter.bondedDevices
             ?.mapNotNull { it.name?.takeIf { n -> n.isNotBlank() } }
             ?.sorted()
             ?: emptyList()
 
         if (devices.isEmpty()) {
-            setBluetoothSpinnerItems(listOf("(no paired devices found)"))
+            setSpinnerItems(binding.spinnerBluetooth, listOf("(no paired devices found)"))
             return
         }
+        setSpinnerItems(binding.spinnerBluetooth, devices)
+        val idx = devices.indexOfFirst { it.equals(Prefs.getBtDeviceName(this), ignoreCase = true) }
+        if (idx >= 0) binding.spinnerBluetooth.setSelection(idx)
+    }
 
-        setBluetoothSpinnerItems(devices)
+    private fun setSpinnerItems(spinner: android.widget.Spinner, items: List<String>) {
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, items)
+            .also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+    }
 
-        // Restore saved selection
-        val saved = Prefs.getBtDeviceName(this)
-        if (saved.isNotBlank()) {
-            val idx = devices.indexOfFirst { it.equals(saved, ignoreCase = true) }
-            if (idx >= 0) binding.spinnerBluetooth.setSelection(idx)
+    // ── Permissions ──────────────────────────────────────────────────────────
+
+    /** Asks for any missing permissions, then runs [action] (also if some were denied). */
+    private fun withPermissions(action: () -> Unit) {
+        val needed = ServiceHealth.missingPermissions(this)
+        if (needed.isEmpty()) {
+            action()
+        } else {
+            afterPermissions = action
+            permissionLauncher.launch(needed.toTypedArray())
         }
-    }
-
-    private fun setBluetoothSpinnerItems(items: List<String>) {
-        binding.spinnerBluetooth.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_item,
-            items,
-        ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
-    }
-
-    // ── Permissions & service ─────────────────────────────────────────────────
-
-    private fun requestPermissionsAndStart() {
-        val needed = buildList {
-            if (!hasPermission(Manifest.permission.ACCESS_FINE_LOCATION))
-                add(Manifest.permission.ACCESS_FINE_LOCATION)
-            if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT))
-                add(Manifest.permission.BLUETOOTH_CONNECT)
-            if (!hasPermission(Manifest.permission.READ_MEDIA_IMAGES))
-                add(Manifest.permission.READ_MEDIA_IMAGES)
-            if (!hasPermission(Manifest.permission.POST_NOTIFICATIONS))
-                add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-
-        if (needed.isEmpty()) startService() else permissionLauncher.launch(needed.toTypedArray())
-    }
-
-    private fun hasPermission(permission: String) =
-        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
-
-    private fun startService() {
-        AutomationService.start(this)
-        Toast.makeText(this, "Service started", Toast.LENGTH_SHORT).show()
-        updateServiceStatusDelayed()
-        requestOverlayPermissionIfNeeded()
     }
 
     /**

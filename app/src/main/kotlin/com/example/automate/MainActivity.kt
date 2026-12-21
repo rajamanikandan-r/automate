@@ -65,6 +65,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarPadding()
 
         wifiManager = applicationContext.getSystemService(WifiManager::class.java)
         bluetoothAdapter = getSystemService(BluetoothManager::class.java).adapter

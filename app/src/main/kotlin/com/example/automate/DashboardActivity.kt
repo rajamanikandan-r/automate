@@ -40,6 +40,7 @@ class DashboardActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         b = ActivityDashboardBinding.inflate(layoutInflater)
         setContentView(b.root)
+        b.root.applySystemBarPadding()
 
         b.btnSettings.setOnClickListener { startActivity(Intent(this, MainActivity::class.java)) }
         b.btnRefresh.setOnClickListener { load() }
